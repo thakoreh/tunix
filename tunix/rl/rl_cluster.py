@@ -42,6 +42,7 @@ import optax
 # Internal placeholder for vllm rollout worker stub, don't change this line.
 from tunix.perf import metrics as perf_metrics
 from tunix.perf import trace as perf_trace
+from tunix.perf.experimental import tracer as perf_tracer_v2
 from tunix.rl import reshard
 from tunix.rl import trainer as rl_trainer
 from tunix.rl import utils as rl_utils
@@ -479,6 +480,9 @@ class RLCluster:
         devices.extend(mesh.devices.flatten().tolist())
       self._perf = perf_trace.PerfTracer(
           devices, self.perf_config.custom_export_fn
+      )
+      self._perf_v2 = perf_tracer_v2.PerfTracer(
+          devices, export_fn=self.perf_config.custom_export_fn_v2
       )
 
     # 2. Initialize inference worker.
