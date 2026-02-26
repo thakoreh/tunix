@@ -87,11 +87,13 @@ class PerfMetricsOptions:
   enable_trace_writer: bool = True
   log_dir: str = ""
   custom_export_fn_path: str = ""
+  custom_export_fn_path_v2: str = ""
 
 
 class PerfMetricsConfig:
   # (query, epoch) -> metrics
   custom_export_fn: Callable[[PerfSpanQuery], MetricsT] | None = None
+  custom_export_fn_v2: Callable[[Any], MetricsT] | None = None
 
 
 class PerfSpanQuery:
