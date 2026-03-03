@@ -571,13 +571,16 @@ class ConfigTest(parameterized.TestCase):
           overrides=[],
       ),
       dict(
-          testcase_name="invalid_custom_export_fn_path",
+          testcase_name="invalid_custom_export_fn_paths",
           main_command="grpo_main",
           overrides=[
-              "training_config.perf_metrics_options.custom_export_fn_path=invalid.path",
+              "training_config.perf_metrics_options.custom_export_fn_paths_by_version.v1=invalid.path",
           ],
           expected_error=ValueError,
-          error_regex="Could not load custom export function from invalid.path",
+          error_regex=(
+              "Could not load custom export function for version v1 from "
+              "invalid.path"
+          ),
       ),
   )
   def test_perf_metrics_validation(

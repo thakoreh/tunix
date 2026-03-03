@@ -27,14 +27,14 @@ Config API:
 
     # Let PerfMetricsExport create a metrics export function based on the mesh
     # topology in cluster config. See PerfMetricsExport for more details.
-    perf_config.custom_export_fn = (
+    perf_config.export_fns_by_version['v1'] = (
       PerfMetricsExport.from_cluster_config(cluster_config)
     )
 
     # Write your own custom export function.
     def my_custom_export_fn(query: PerfMetricsQuery) -> MetricsT:
       ...
-    perf_config.custom_export_fn = my_custom_export_fn
+    perf_config.export_fns_by_version['v1'] = my_custom_export_fn
 
     # 3. Pass the PerfMetricsConfig when creating rl cluster.
 
@@ -76,22 +76,32 @@ class PerfMetricsOptions:
   """Options for configuring performance metrics.
 
   Attributes:
+    enable_perf_v1: Whether to enable perf metrics v1.
+    enable_perf_v2: Whether to enable perf metrics v2.
+    custom_export_fn_paths_by_version: Paths to the custom export functions. Key
+      is the version string ("v1" or "v2"). If set, the custom export function
+      will be loaded from the path instead of being created by
+      PerfMetricsExport.
     enable_trace_writer: Whether to enable the trace writer. By default, it is
       enabled when perf metrics are enabled. If False, the trace will not be
       written out.
-    log_dir: Directory to write the raw metrics/events to.
-    custom_export_fn_path: Path to the custom export function. If set, the
-      custom export function will be loaded from the path instead of being
-      created by PerfMetricsExport.
+    log_dir: Directory the trace writer writes the raw metrics/events to.
   """
+
+  enable_perf_v1: bool = True
+  enable_perf_v2: bool = False
+  custom_export_fn_paths_by_version: dict[str, str] = dataclasses.field(
+      default_factory=dict
+  )
   enable_trace_writer: bool = True
   log_dir: str = ""
-  custom_export_fn_path: str = ""
 
 
+@dataclasses.dataclass
 class PerfMetricsConfig:
-  # (query, epoch) -> metrics
-  custom_export_fn: Callable[[PerfSpanQuery], MetricsT] | None = None
+  export_fns_by_version: dict[str, Callable[[Any], MetricsT]] = (
+      dataclasses.field(default_factory=dict)
+  )
 
 
 class PerfSpanQuery:

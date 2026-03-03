@@ -146,7 +146,11 @@ training_config: &base_training_config
   # === Perf metrics options ===
   # Currently only supported for grpo_main. Configs you can specify are:
     # log_dir = the directory to save the trace files.
-    # custom_export_fn_path = the path to the custom export function.
+    # enable_perf_v1 = whether to enable perf metrics v1 (default: true).
+    # enable_perf_v2 = whether to enable perf metrics v2 (default: false).
+    # custom_export_fn_paths_by_version = dictionary mapping version ("v1", "v2") to paths.
+    #  v1: "/path/to/v1/export"
+    #  v2: "/path/to/v2/export"
     # enable_trace_writer = whether to enable writing out the trace for visualization (enabled by default).
   perf_metrics_options: {}
   profiler_options:

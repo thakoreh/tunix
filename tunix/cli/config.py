@@ -217,15 +217,20 @@ class HyperParameters:
             "Perf metrics are currently only supported for GRPO training"
             " (grpo_main)."
         )
-      custom_export_fn_path = perf_config.get("custom_export_fn_path")
-      if (
-          custom_export_fn_path
-          and self._get_function_from_path(custom_export_fn_path) is None
-      ):
-        raise ValueError(
-            "Could not load custom export function from"
-            f" {custom_export_fn_path}"
-        )
+      custom_export_fn_paths = perf_config.get(
+          "custom_export_fn_paths_by_version", {}
+      )
+      for version, path in custom_export_fn_paths.items():
+        if path and self._get_function_from_path(path) is None:
+          raise ValueError(
+              f"Could not load custom export function for version {version}"
+              f" from {path}"
+          )
+        if version not in ["v1", "v2"]:
+          raise ValueError(
+              f"Unsupported version {version} for perf metrics. Currently only"
+              " v1 and v2 are supported."
+          )
 
   def _validate_tokenizer(self):
     """Validate the tokenizer configuration.
