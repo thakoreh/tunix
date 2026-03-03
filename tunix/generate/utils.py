@@ -834,6 +834,7 @@ def transfer_state_directly(
     src_state: Mapping[str, Any],
     dst_state: Mapping[str, Any],
     reshard_fn: Callable[..., Mapping[str, Any]],
+    scan_group_ordering: str = 'sequential',
 ) -> None:
   """Transfers state directly by matching structure, stripping wrappers.
 
@@ -848,6 +849,10 @@ def transfer_state_directly(
     src_state: The source state to transfer from.
     dst_state: The destination state to transfer to.
     reshard_fn: A function to shard the values.
+    scan_group_ordering: How scan groups are ordered relative to layer indices.
+      'sequential' (default): group = layer_idx // n_scan_steps (e.g. layers 0-N in
+      group 0, then layers N+1-2N in group 1). 'interleaved': group = layer_idx %
+      n_groups (e.g. even layers in group 0, odd layers in group 1).
   """
 
   def safe_has_key(obj: Mapping[str, Any], key: str) -> bool:
@@ -966,6 +971,49 @@ def transfer_state_directly(
           filtered_src_flat[key_tuple] = sliced_val
           filtered_tgt_flat[key_tuple] = tgt_val
           continue
+
+        # Candidate C: GPT-OSS scanned format — source has layers.layers_Y with
+        # a non-axis-0 scan dim. Count total groups, then map layer_idx to
+        # (src_group_idx, local_idx) based on scan_group_ordering.
+        prefix = key_tuple[:match_index]
+        suffix = key_tuple[match_index + 1:]
+
+        # Count available scan groups
+        n_groups = 0
+        while prefix + ('layers', f'layers_{n_groups}') + suffix in src_flat:
+          n_groups += 1
+
+        if n_groups > 0:
+          first_val = src_flat[prefix + ('layers', 'layers_0') + suffix]
+          if hasattr(first_val, 'shape') and hasattr(tgt_val, 'shape'):
+            if len(first_val.shape) == len(tgt_val.shape) + 1:
+              for axis in range(len(first_val.shape)):
+                remaining = first_val.shape[:axis] + first_val.shape[axis + 1:]
+                # Check if removing this axis matches the target shape
+                if remaining == tgt_val.shape:
+                  n_scan_steps = first_val.shape[axis]
+                  # For interleaved ordering, layer_idx 0, n_groups, 2*n_groups... go to group 0; 
+                  # layer_idx 1, n_groups+1, 2*n_groups+1... go to group 1, etc.
+                  if scan_group_ordering == 'interleaved':
+                    src_group_idx = layer_idx % n_groups
+                    local_idx = layer_idx // n_groups
+                  # For sequential ordering, layers 0-N in group 0, then N+1-2N in group 1, etc.
+                  else:
+                    src_group_idx = layer_idx // n_scan_steps
+                    local_idx = layer_idx % n_scan_steps
+                  # We only slice if the calculated group index and local index are within bounds
+                  if src_group_idx < n_groups and local_idx < n_scan_steps:
+                    candidate_c = prefix + ('layers', f'layers_{src_group_idx}') + suffix
+                    src_val = src_flat[candidate_c]
+                    sliced_val = _slice_scanned_param(
+                        src_val, tgt_val, local_idx, str(key_tuple)
+                    )
+                    sliced_val = _apply_dtype_cast(
+                        sliced_val, tgt_val.dtype, str(key_tuple)
+                    )
+                    filtered_src_flat[key_tuple] = sliced_val
+                    filtered_tgt_flat[key_tuple] = tgt_val
+                  break
 
     # Unflatten back to nested structure
     return (
